@@ -2,6 +2,7 @@
 export const SNAPSHOT_DATE = '2026-12-06';
 export const SNAPSHOT_ZONE = 'Asia/Shanghai（UTC+8）';
 export const BUILDING_NAME = '全球独立站自动化开发';
+export const COMPANY_TAGLINE = 'New Golden · 独立站自动化总部';
 
 export const FLOORS = [
   {
@@ -10,15 +11,18 @@ export const FLOORS = [
     label: '地面大厅',
     short: '大厅',
     accent: '#38bdf8',
-    description: '大楼导览与接待区。点击上方楼层进入各业务板块。',
+    description:
+      '一楼大堂接待区：前台登记、访客目录、等候沙发与电梯厅。来宾从雨棚入口进入，可在此了解各业务楼层后再乘电梯上楼。',
+    sceneNote: '接待台 · 等候区 · 电梯厅 · 公司墙',
     agents: [
       {
         id: 'guide',
-        name: '导览台',
+        name: '导览台 · 接待',
         role: '大厅接待',
         skill: '—',
         status: '待命',
-        progress: '欢迎参观透明元宇宙办公大厦，左侧楼层列表可快速切换。',
+        progress:
+          '欢迎参观全球独立站自动化开发总部。左侧楼层列表可快速切换；大厅内可见访客目录与电梯厅指示。',
         outfit: { suit: '#1e293b', accent: '#38bdf8', hair: '#0f172a', skin: '#e8b896' },
         pose: 'standing',
       },
@@ -30,7 +34,9 @@ export const FLOORS = [
     label: '1F · 运营',
     short: '运营',
     accent: '#34d399',
-    description: '订单履约、客服草稿与商品页 SEO。',
+    description:
+      '运营与客服工区：多工位处理订单履约、客服英文草稿与商品页 SEO。一侧为工单看板，角落设打包/发货台，便于履约与物流衔接。',
+    sceneNote: '客服工位 · 工单看板 · 打包发货角',
     agents: [
       {
         id: 'ops-assistant',
@@ -51,7 +57,9 @@ export const FLOORS = [
     label: '2F · 选品',
     short: '选品',
     accent: '#fbbf24',
-    description: '类目筛选、询样优先级与整套报价核对。',
+    description:
+      '选品研究室：样品货架与珠宝托盘对照、竞品比价桌、调研双屏。箱内样品与询样优先级清单并排，便于筛选美国培育钻石与周边品类。',
+    sceneNote: '样品架 · 比价桌 · 调研屏',
     agents: [
       {
         id: 'selection-assistant',
@@ -72,7 +80,9 @@ export const FLOORS = [
     label: '3F · 建站',
     short: '建站',
     accent: '#60a5fa',
-    description: '主题预览、测试店购买与咨询路径验证。',
+    description:
+      '建站与设计工作室：双显示器开发工位、主题线框白板、评审圆桌与手机/平板测试架。用于验证主题预览、购买路径与定制咨询流程。',
+    sceneNote: '双屏工位 · 主题白板 · 设备测试台',
     agents: [
       {
         id: 'builder-assistant',
@@ -93,7 +103,9 @@ export const FLOORS = [
     label: '4F · 素材',
     short: '素材',
     accent: '#e879f9',
-    description: '多角度双语素材与短视频分镜。',
+    description:
+      '内容拍摄工作室：背景布、柔光灯、三脚架相机与产品道具台，旁侧剪辑工位处理多角度英西双语方图/竖图与短视频分镜。',
+    sceneNote: '拍摄区 · 柔光 · 剪辑台',
     agents: [
       {
         id: 'creative-assistant',
@@ -114,7 +126,9 @@ export const FLOORS = [
     label: '5F · 投流',
     short: '投流',
     accent: '#fb7185',
-    description: '广告实验卡、预算与利润复盘（实盘需投手手动执行）。',
+    description:
+      '投流作战室：整面数据看板墙、活动排期板、战役会议长桌与图表显示器。用于整理广告实验卡、预算与利润复盘（实盘发布须投手手动执行）。',
+    sceneNote: '数据墙 · 战役桌 · 排期板',
     agents: [
       {
         id: 'ads-assistant',
@@ -135,7 +149,9 @@ export const FLOORS = [
     label: '6F · 培育钻石',
     short: '培育钻石',
     accent: '#a78bfa',
-    description: '类目全链路：验货、商品页、素材、试投与定制履约。',
+    description:
+      '培育钻石展厅兼工坊：玻璃展柜、绒面托盘、台灯工作台与小型咨询桌。串联验货、商品页、素材、试投与定制履约的类目闭环。',
+    sceneNote: '展柜 · 工坊台 · 咨询桌',
     agents: [
       {
         id: 'diamonds-assistant',
@@ -155,7 +171,9 @@ export const FLOORS = [
     label: '顶层 · 协调层',
     short: '协调',
     accent: '#22d3ee',
-    description: '项目总调度与各助理验收。',
+    description:
+      'New Golden / 牛金金 行政层：行政办公桌、落地玻璃会议室、战略白板与城市景观窗。项目总调度在此验收各助理产出并重排优先级。',
+    sceneNote: '行政办公 · 玻璃会议室 · 战略板',
     agents: [
       {
         id: 'niujinjin',
@@ -164,7 +182,13 @@ export const FLOORS = [
         skill: '项目调度 / 各 store-* skill',
         status: '调度中',
         progress: '已按项目 skill 建好六个助理并负责调度与验收；skill 更新后重新组织工作。',
-        outfit: { suit: '#0e7490', accent: '#22d3ee', hair: '#083344', skin: '#e8b896', accessory: 'headset' },
+        outfit: {
+          suit: '#0e7490',
+          accent: '#22d3ee',
+          hair: '#083344',
+          skin: '#e8b896',
+          accessory: 'headset',
+        },
         pose: 'standing',
       },
     ],
