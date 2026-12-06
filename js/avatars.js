@@ -139,18 +139,28 @@ function tintCharacter(root, agent) {
 function addHeadset(root, accentHex) {
   const head = findBone(root, 'Head') || findBone(root, 'Neck');
   if (!head) return;
+  // Quaternius CharacterArmature bones carry ~100× scale. Parenting meter-sized
+  // meshes to Head without compensation blew them up into sky-sized "floaters"
+  // (silver torus band + cyan ear cups) around the rooftop.
+  head.updateWorldMatrix(true, false);
+  const boneScale = new THREE.Vector3();
+  head.getWorldScale(boneScale);
+  const inv = 1 / Math.max(boneScale.x, 1e-4);
+
   const accent = mat(accentHex, { emissive: accentHex, emissiveIntensity: 0.35 });
   const band = new THREE.Mesh(
     new THREE.TorusGeometry(0.09, 0.012, 8, 20, Math.PI),
     mat('#94a3b8', { metalness: 0.6, roughness: 0.3 })
   );
   band.rotation.z = Math.PI / 2;
-  band.position.set(0, 0.06, 0);
+  band.position.set(0, 0.06 * inv, 0);
+  band.scale.setScalar(inv);
   const cupL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12), accent);
   cupL.rotation.z = Math.PI / 2;
-  cupL.position.set(-0.09, 0.02, 0);
+  cupL.position.set(-0.09 * inv, 0.02 * inv, 0);
+  cupL.scale.setScalar(inv);
   const cupR = cupL.clone();
-  cupR.position.x = 0.09;
+  cupR.position.x = 0.09 * inv;
   head.add(band, cupL, cupR);
 }
 

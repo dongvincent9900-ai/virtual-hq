@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   FLOORS,
   SNAPSHOT_DATE,
@@ -212,10 +211,8 @@ function addEnvironment(scene) {
 async function boot() {
   lights = setupLighting(scene);
   env = addEnvironment(scene);
-  // Shared env map so MeshPhysicalMaterial curtain glass can reflect sky/surroundings
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
+  // Skip RoomEnvironment env map (unnecessary for clear glass; avoid extra IBL cost).
+  scene.environment = null;
   snapshotBadge.textContent = '加载角色模型…';
   hintEl.textContent = '正在加载游戏角色资源，请稍候…';
   try {

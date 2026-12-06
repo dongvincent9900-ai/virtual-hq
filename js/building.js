@@ -44,24 +44,24 @@ export const FLOOR_HEIGHT = 3.6;
 export const BUILDING_W = 14;
 export const BUILDING_D = 11;
 
-function glassMat(color = '#4d7f9c', opacity = 0.86) {
-  // Reflective architectural glass without heavy transmission (avoids "invisible volume").
-  // Sky/env reflections + blue-grey tint; interiors stay faintly readable via alpha.
+function glassMat(color = '#cfefff', opacity = 0.22) {
+  // Clear curtain glass: transmission + low opacity so desks/people are visible from outside,
+  // while mullions/spandrels still frame it as a building.
   return new THREE.MeshPhysicalMaterial({
     color,
-    metalness: 0.28,
-    roughness: 0.06,
-    transmission: 0.0,
+    metalness: 0.04,
+    roughness: 0.12,
+    transmission: 0.78,
     thickness: 0.4,
-    ior: 1.5,
+    ior: 1.45,
     transparent: true,
     opacity,
     side: THREE.DoubleSide,
-    depthWrite: true,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 2.2,
-    reflectivity: 0.85,
+    depthWrite: false,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 0.25,
+    reflectivity: 0.35,
   });
 }
 
@@ -1031,8 +1031,8 @@ function addFloorEdge(parent, w, d, y, color) {
 }
 
 function addCurtainWall(parent, wallH, floor) {
-  // Tinted architectural glass + opaque spandrels so the tower reads as a solid office building.
-  const glass = glassMat('#3d6f8f', floor.level === 0 ? 0.9 : 0.87);
+  // Clear glass + mullions/spandrels: see interiors, still reads as a framed curtain wall.
+  const glass = glassMat('#dbeafe', floor.level === 0 ? 0.28 : 0.2);
   const frame = frameMat('#1e293b');
   const spandrelMat = new THREE.MeshStandardMaterial({
     color: '#9aa8b8',
@@ -1048,53 +1048,21 @@ function addCurtainWall(parent, wallH, floor) {
   const glassH = wallH - 0.55;
   const glassY = 0.22 + 0.32 + glassH / 2;
 
-  // Subtle inner liner so the facade has mass even when glass transmits a little light
-  const liner = new THREE.MeshStandardMaterial({
-    color: '#d8e2ea',
-    metalness: 0.05,
-    roughness: 0.85,
-    transparent: true,
-    opacity: 0.8,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-
-  // front / back / left glass as thin boxes (real thickness + specular)
+  // front / back / left glass panes (clear — no privacy liner)
   const front = new THREE.Mesh(new THREE.BoxGeometry(BUILDING_W - 0.45, glassH, 0.05), glass);
   front.position.set(0, glassY, BUILDING_D / 2 + 0.01);
-  front.castShadow = true;
   parent.add(front);
-  const frontLiner = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_W - 0.55, glassH - 0.05), liner);
-  frontLiner.position.set(0, glassY, BUILDING_D / 2 - 0.04);
-  parent.add(frontLiner);
-
   const back = new THREE.Mesh(new THREE.BoxGeometry(BUILDING_W - 0.45, glassH, 0.05), glass);
   back.position.set(0, glassY, -BUILDING_D / 2 - 0.01);
-  back.castShadow = true;
   parent.add(back);
-  const backLiner = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_W - 0.55, glassH - 0.05), liner);
-  backLiner.position.set(0, glassY, -BUILDING_D / 2 + 0.04);
-  backLiner.rotation.y = Math.PI;
-  parent.add(backLiner);
-
   const left = new THREE.Mesh(new THREE.BoxGeometry(0.05, glassH, BUILDING_D - 0.45), glass);
   left.position.set(-BUILDING_W / 2 - 0.01, glassY, 0);
-  left.castShadow = true;
   parent.add(left);
-  const leftLiner = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_D - 0.55, glassH - 0.05), liner);
-  leftLiner.position.set(-BUILDING_W / 2 + 0.04, glassY, 0);
-  leftLiner.rotation.y = Math.PI / 2;
-  parent.add(leftLiner);
   // right wall split around elevator
   for (const z of [-BUILDING_D * 0.32, BUILDING_D * 0.32]) {
     const pane = new THREE.Mesh(new THREE.BoxGeometry(0.05, glassH, BUILDING_D * 0.28), glass);
     pane.position.set(BUILDING_W / 2 + 0.01, glassY, z);
-    pane.castShadow = true;
     parent.add(pane);
-    const rLiner = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_D * 0.26, glassH - 0.05), liner);
-    rLiner.position.set(BUILDING_W / 2 - 0.04, glassY, z);
-    rLiner.rotation.y = -Math.PI / 2;
-    parent.add(rLiner);
   }
 
   // opaque spandrel bands (floor plate + head) — key for solid-building read
@@ -1145,9 +1113,7 @@ function addCurtainWall(parent, wallH, floor) {
 
   if (floor.level === 0) {
     // frosted side entry panels flanking doors
-    const sideGlass = glassMat('#8eb4cc', 0.9);
-    sideGlass.roughness = 0.32;
-    sideGlass.metalness = 0.12;
+    const sideGlass = glassMat('#e0f2fe', 0.4);
     const side = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.35, 0.06), sideGlass);
     side.position.set(-2.05, 1.35, BUILDING_D / 2 + 0.04);
     parent.add(side);
