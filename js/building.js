@@ -44,27 +44,34 @@ export const FLOOR_HEIGHT = 3.6;
 export const BUILDING_W = 14;
 export const BUILDING_D = 11;
 
-function glassMat(color = '#e0f2fe', opacity = 0.2) {
+function glassMat(color = '#4d7f9c', opacity = 0.86) {
+  // Reflective architectural glass without heavy transmission (avoids "invisible volume").
+  // Sky/env reflections + blue-grey tint; interiors stay faintly readable via alpha.
   return new THREE.MeshPhysicalMaterial({
     color,
-    metalness: 0.02,
-    roughness: 0.08,
-    transmission: 0.78,
-    thickness: 0.35,
+    metalness: 0.28,
+    roughness: 0.06,
+    transmission: 0.0,
+    thickness: 0.4,
+    ior: 1.5,
     transparent: true,
     opacity,
     side: THREE.DoubleSide,
-    depthWrite: false,
+    depthWrite: true,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 2.2,
+    reflectivity: 0.85,
   });
 }
 
-function frameMat(emissive = '#38bdf8') {
+function frameMat(emissive = '#334155') {
   return new THREE.MeshStandardMaterial({
-    color: '#94a3b8',
-    metalness: 0.7,
-    roughness: 0.32,
+    color: '#64748b',
+    metalness: 0.78,
+    roughness: 0.28,
     emissive,
-    emissiveIntensity: 0.02,
+    emissiveIntensity: 0.012,
   });
 }
 
@@ -210,7 +217,7 @@ function addEntrance(root) {
   // double entrance doors
   const doorFrame = meshBox(2.4, 2.6, 0.2, frameMat(), 0, 1.3, BUILDING_D / 2 + 0.05);
   canopy.add(doorFrame);
-  const glassDoor = glassMat('#bae6fd', 0.35);
+  const glassDoor = glassMat('#8eb4cc', 0.72);
   const d1 = new THREE.Mesh(GEO.box, glassDoor);
   d1.scale.set(1.0, 2.35, 0.06);
   d1.position.set(-0.55, 1.25, BUILDING_D / 2 + 0.12);
@@ -225,6 +232,17 @@ function addEntrance(root) {
 }
 
 function addStructure(root, totalH) {
+  // stone podium / base cladding so the tower sits firmly on the plaza
+  const podiumMat = new THREE.MeshStandardMaterial({
+    color: '#d5dde6',
+    metalness: 0.12,
+    roughness: 0.7,
+  });
+  const podium = meshBox(BUILDING_W + 1.1, 0.45, BUILDING_D + 1.1, podiumMat, 0, 0.2, 0);
+  podium.receiveShadow = true;
+  root.add(podium);
+  root.add(meshBox(BUILDING_W + 1.4, 0.12, BUILDING_D + 1.4, mat('#c0c9d4', { roughness: 0.78 }), 0, 0.02, 0));
+
   const colGeo = new THREE.BoxGeometry(0.32, totalH + 0.5, 0.32);
   const colMat = frameMat();
   const inset = 0.15;
@@ -266,7 +284,7 @@ function addElevatorCore(root, totalH) {
   shaft.add(sideL, sideR);
 
   // glass front of shaft
-  const shaftGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, totalH - 0.4, 1.7), glassMat('#bae6fd', 0.22));
+  const shaftGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, totalH - 0.4, 1.7), glassMat('#8eb4cc', 0.55));
   shaftGlass.position.set(-0.35, totalH / 2, 0);
   shaft.add(shaftGlass);
 
@@ -276,8 +294,8 @@ function addElevatorCore(root, totalH) {
       color: '#f8fafc',
       metalness: 0.4,
       roughness: 0.32,
-      emissive: '#bae6fd',
-      emissiveIntensity: 0.08,
+      emissive: '#94a3b8',
+      emissiveIntensity: 0.02,
     })
   );
   car.position.set(0.25, 1.2, 0);
@@ -925,7 +943,7 @@ function decorateCoord(fg, floor, pickables, agentMeshes, screenMeshes) {
 
   // glass meeting room
   const room = new THREE.Group();
-  const gMat = glassMat('#bae6fd', 0.22);
+  const gMat = glassMat('#8eb4cc', 0.55);
   const wall1 = new THREE.Mesh(GEO.box, gMat);
   wall1.scale.set(0.08, 2.4, 4.2);
   wall1.position.set(1.2, 1.35, 1.0);
@@ -993,9 +1011,9 @@ function addFloorEdge(parent, w, d, y, color) {
   const m = new THREE.MeshStandardMaterial({
     color,
     emissive: color,
-    emissiveIntensity: 0.08,
+    emissiveIntensity: 0.03,
     metalness: 0.25,
-    roughness: 0.45,
+    roughness: 0.55,
   });
   const hw = w / 2;
   const hd = d / 2;
@@ -1013,99 +1031,237 @@ function addFloorEdge(parent, w, d, y, color) {
 }
 
 function addCurtainWall(parent, wallH, floor) {
-  const glass = glassMat('#e0f2fe', floor.level === 0 ? 0.24 : 0.16);
-  const frame = frameMat(floor.accent);
+  // Tinted architectural glass + opaque spandrels so the tower reads as a solid office building.
+  const glass = glassMat('#3d6f8f', floor.level === 0 ? 0.9 : 0.87);
+  const frame = frameMat('#1e293b');
+  const spandrelMat = new THREE.MeshStandardMaterial({
+    color: '#9aa8b8',
+    metalness: 0.35,
+    roughness: 0.48,
+  });
+  const sillMat = new THREE.MeshStandardMaterial({
+    color: '#788492',
+    metalness: 0.55,
+    roughness: 0.35,
+  });
 
-  // front / back / left full walls with mullions
-  const panels = [
-    { w: BUILDING_W - 0.4, h: wallH, x: 0, z: BUILDING_D / 2, ry: 0 },
-    { w: BUILDING_W - 0.4, h: wallH, x: 0, z: -BUILDING_D / 2, ry: Math.PI },
-    { w: BUILDING_D - 0.4, h: wallH, x: -BUILDING_W / 2, z: 0, ry: Math.PI / 2 },
-  ];
-  for (const p of panels) {
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), glass);
-    pane.position.set(p.x, p.h / 2 + 0.22, p.z);
-    pane.rotation.y = p.ry;
-    parent.add(pane);
-  }
+  const glassH = wallH - 0.55;
+  const glassY = 0.22 + 0.32 + glassH / 2;
+
+  // Subtle inner liner so the facade has mass even when glass transmits a little light
+  const liner = new THREE.MeshStandardMaterial({
+    color: '#d8e2ea',
+    metalness: 0.05,
+    roughness: 0.85,
+    transparent: true,
+    opacity: 0.8,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  // front / back / left glass as thin boxes (real thickness + specular)
+  const front = new THREE.Mesh(new THREE.BoxGeometry(BUILDING_W - 0.45, glassH, 0.05), glass);
+  front.position.set(0, glassY, BUILDING_D / 2 + 0.01);
+  front.castShadow = true;
+  parent.add(front);
+  const frontLiner = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_W - 0.55, glassH - 0.05), liner);
+  frontLiner.position.set(0, glassY, BUILDING_D / 2 - 0.04);
+  parent.add(frontLiner);
+
+  const back = new THREE.Mesh(new THREE.BoxGeometry(BUILDING_W - 0.45, glassH, 0.05), glass);
+  back.position.set(0, glassY, -BUILDING_D / 2 - 0.01);
+  back.castShadow = true;
+  parent.add(back);
+  const backLiner = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_W - 0.55, glassH - 0.05), liner);
+  backLiner.position.set(0, glassY, -BUILDING_D / 2 + 0.04);
+  backLiner.rotation.y = Math.PI;
+  parent.add(backLiner);
+
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.05, glassH, BUILDING_D - 0.45), glass);
+  left.position.set(-BUILDING_W / 2 - 0.01, glassY, 0);
+  left.castShadow = true;
+  parent.add(left);
+  const leftLiner = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_D - 0.55, glassH - 0.05), liner);
+  leftLiner.position.set(-BUILDING_W / 2 + 0.04, glassY, 0);
+  leftLiner.rotation.y = Math.PI / 2;
+  parent.add(leftLiner);
   // right wall split around elevator
   for (const z of [-BUILDING_D * 0.32, BUILDING_D * 0.32]) {
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_D * 0.3, wallH), glass);
-    pane.position.set(BUILDING_W / 2, wallH / 2 + 0.22, z);
-    pane.rotation.y = -Math.PI / 2;
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(0.05, glassH, BUILDING_D * 0.28), glass);
+    pane.position.set(BUILDING_W / 2 + 0.01, glassY, z);
+    pane.castShadow = true;
     parent.add(pane);
+    const rLiner = new THREE.Mesh(new THREE.PlaneGeometry(BUILDING_D * 0.26, glassH - 0.05), liner);
+    rLiner.position.set(BUILDING_W / 2 - 0.04, glassY, z);
+    rLiner.rotation.y = -Math.PI / 2;
+    parent.add(rLiner);
   }
 
-  // mullions front
-  const cols = 6;
-  for (let i = 0; i <= cols; i++) {
-    const x = -BUILDING_W / 2 + 0.3 + (i * (BUILDING_W - 0.6)) / cols;
-    const v = new THREE.Mesh(new THREE.BoxGeometry(0.06, wallH, 0.08), frame);
-    v.position.set(x, wallH / 2 + 0.22, BUILDING_D / 2 + 0.02);
-    parent.add(v);
-  }
-  // horizontal mullion
-  const hBar = new THREE.Mesh(new THREE.BoxGeometry(BUILDING_W - 0.3, 0.06, 0.08), frame);
-  hBar.position.set(0, wallH * 0.55 + 0.22, BUILDING_D / 2 + 0.02);
-  parent.add(hBar);
-  // back mullions fewer
-  for (let i = 0; i <= 4; i++) {
-    const x = -BUILDING_W / 2 + 0.4 + (i * (BUILDING_W - 0.8)) / 4;
-    const v = new THREE.Mesh(new THREE.BoxGeometry(0.06, wallH, 0.08), frame);
-    v.position.set(x, wallH / 2 + 0.22, -BUILDING_D / 2 - 0.02);
-    parent.add(v);
+  // opaque spandrel bands (floor plate + head) — key for solid-building read
+  const spandrelH = 0.32;
+  const bands = [
+    { y: 0.22 + spandrelH / 2 },
+    { y: wallH + 0.22 - spandrelH / 2 },
+  ];
+  for (const b of bands) {
+    parent.add(meshBox(BUILDING_W - 0.15, spandrelH, 0.1, spandrelMat, 0, b.y, BUILDING_D / 2 + 0.04));
+    parent.add(meshBox(BUILDING_W - 0.15, spandrelH, 0.1, spandrelMat, 0, b.y, -BUILDING_D / 2 - 0.04));
+    parent.add(meshBox(0.1, spandrelH, BUILDING_D - 0.15, spandrelMat, -BUILDING_W / 2 - 0.04, b.y, 0));
+    parent.add(meshBox(0.1, spandrelH, BUILDING_D - 0.15, spandrelMat, BUILDING_W / 2 + 0.04, b.y, 0));
   }
 
-  // lobby: taller front opening already handled by doors at building level; keep glass above
+  // vertical mullions — all four elevations
+  const frontCols = 7;
+  for (let i = 0; i <= frontCols; i++) {
+    const x = -BUILDING_W / 2 + 0.25 + (i * (BUILDING_W - 0.5)) / frontCols;
+    parent.add(meshBox(0.09, wallH, 0.12, frame, x, wallH / 2 + 0.22, BUILDING_D / 2 + 0.05));
+    parent.add(meshBox(0.09, wallH, 0.12, frame, x, wallH / 2 + 0.22, -BUILDING_D / 2 - 0.05));
+  }
+  const sideCols = 5;
+  for (let i = 0; i <= sideCols; i++) {
+    const z = -BUILDING_D / 2 + 0.25 + (i * (BUILDING_D - 0.5)) / sideCols;
+    parent.add(meshBox(0.12, wallH, 0.09, frame, -BUILDING_W / 2 - 0.05, wallH / 2 + 0.22, z));
+    parent.add(meshBox(0.12, wallH, 0.09, frame, BUILDING_W / 2 + 0.05, wallH / 2 + 0.22, z));
+  }
+
+  // horizontal rails (sill + mid rail + head)
+  for (const t of [0.28, 0.55, 0.82]) {
+    const y = wallH * t + 0.22;
+    parent.add(meshBox(BUILDING_W - 0.2, 0.07, 0.11, sillMat, 0, y, BUILDING_D / 2 + 0.05));
+    parent.add(meshBox(BUILDING_W - 0.2, 0.07, 0.11, sillMat, 0, y, -BUILDING_D / 2 - 0.05));
+    parent.add(meshBox(0.11, 0.07, BUILDING_D - 0.2, sillMat, -BUILDING_W / 2 - 0.05, y, 0));
+    parent.add(meshBox(0.11, 0.07, BUILDING_D - 0.2, sillMat, BUILDING_W / 2 + 0.05, y, 0));
+  }
+
+  // corner posts (heavier)
+  for (const [x, z] of [
+    [-BUILDING_W / 2, BUILDING_D / 2],
+    [BUILDING_W / 2, BUILDING_D / 2],
+    [-BUILDING_W / 2, -BUILDING_D / 2],
+    [BUILDING_W / 2, -BUILDING_D / 2],
+  ]) {
+    parent.add(meshBox(0.18, wallH + 0.1, 0.18, frame, x, wallH / 2 + 0.2, z));
+  }
+
   if (floor.level === 0) {
-    // frosted side entry panels
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.4), glassMat('#e0f2fe', 0.4));
-    side.position.set(-2.0, 1.4, BUILDING_D / 2 + 0.03);
+    // frosted side entry panels flanking doors
+    const sideGlass = glassMat('#8eb4cc', 0.9);
+    sideGlass.roughness = 0.32;
+    sideGlass.metalness = 0.12;
+    const side = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.35, 0.06), sideGlass);
+    side.position.set(-2.05, 1.35, BUILDING_D / 2 + 0.04);
     parent.add(side);
     const side2 = side.clone();
-    side2.position.x = 2.0;
+    side2.position.x = 2.05;
     parent.add(side2);
   }
 }
 
 function addRoof(root, totalH) {
-  const roof = meshBox(
-    BUILDING_W + 0.6,
-    0.3,
-    BUILDING_D + 0.6,
-    mat('#e2e8f0', { metalness: 0.35, roughness: 0.4, emissive: '#bae6fd', emissiveIntensity: 0.05 }),
-    0,
-    totalH + 0.2,
-    0
-  );
-  root.add(roof);
-  // parapet
-  root.add(meshBox(BUILDING_W + 0.7, 0.35, 0.12, frameMat(), 0, totalH + 0.45, BUILDING_D / 2 + 0.3));
-  root.add(meshBox(BUILDING_W + 0.7, 0.35, 0.12, frameMat(), 0, totalH + 0.45, -BUILDING_D / 2 - 0.3));
+  const roofDeckMat = mat('#b0bac4', { metalness: 0.22, roughness: 0.68 });
+  const parapetMat = new THREE.MeshStandardMaterial({
+    color: '#5c6774',
+    metalness: 0.5,
+    roughness: 0.42,
+  });
+  const hvacMat = new THREE.MeshStandardMaterial({
+    color: '#8b98a8',
+    metalness: 0.55,
+    roughness: 0.48,
+  });
+  const ventMat = new THREE.MeshStandardMaterial({
+    color: '#3f4b5a',
+    metalness: 0.65,
+    roughness: 0.4,
+  });
+  const copeMat = mat('#7d8894', { metalness: 0.4, roughness: 0.45 });
 
-  const antenna = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.05, 0.08, 1.8, 8),
-    mat('#e2e8f0', { metalness: 0.8, roughness: 0.2, emissive: '#22d3ee', emissiveIntensity: 0.5 })
-  );
-  antenna.position.y = totalH + 1.2;
-  root.add(antenna);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), new THREE.MeshBasicMaterial({ color: '#67e8f9' }));
-  tip.position.y = totalH + 2.15;
-  root.add(tip);
+  // roof deck
+  root.add(meshBox(BUILDING_W + 0.55, 0.28, BUILDING_D + 0.55, roofDeckMat, 0, totalH + 0.18, 0));
+
+  // taller continuous parapet (doubles as crown base for the logo fascia)
+  const parapetH = 1.35;
+  const parapetY = totalH + 0.28 + parapetH / 2;
+  root.add(meshBox(BUILDING_W + 0.75, parapetH, 0.22, parapetMat, 0, parapetY, BUILDING_D / 2 + 0.38));
+  root.add(meshBox(BUILDING_W + 0.75, parapetH, 0.22, parapetMat, 0, parapetY, -BUILDING_D / 2 - 0.38));
+  root.add(meshBox(0.22, parapetH, BUILDING_D + 0.75, parapetMat, BUILDING_W / 2 + 0.38, parapetY, 0));
+  root.add(meshBox(0.22, parapetH, BUILDING_D + 0.75, parapetMat, -BUILDING_W / 2 - 0.38, parapetY, 0));
+  // coping
+  root.add(meshBox(BUILDING_W + 0.9, 0.08, 0.3, copeMat, 0, totalH + 0.28 + parapetH + 0.04, BUILDING_D / 2 + 0.38));
+  root.add(meshBox(BUILDING_W + 0.9, 0.08, 0.3, copeMat, 0, totalH + 0.28 + parapetH + 0.04, -BUILDING_D / 2 - 0.38));
+  root.add(meshBox(0.3, 0.08, BUILDING_D + 0.9, copeMat, BUILDING_W / 2 + 0.38, totalH + 0.28 + parapetH + 0.04, 0));
+  root.add(meshBox(0.3, 0.08, BUILDING_D + 0.9, copeMat, -BUILDING_W / 2 - 0.38, totalH + 0.28 + parapetH + 0.04, 0));
+
+  // HVAC units on the deck (grounded)
+  const unitSpecs = [
+    { x: -3.0, z: -1.6, w: 2.2, h: 0.75, d: 1.5 },
+    { x: 2.4, z: -1.8, w: 1.9, h: 0.65, d: 1.3 },
+    { x: -0.2, z: 2.0, w: 1.5, h: 0.5, d: 1.1 },
+  ];
+  for (const u of unitSpecs) {
+    const unit = meshBox(u.w, u.h, u.d, hvacMat, u.x, totalH + 0.32 + u.h / 2, u.z);
+    unit.castShadow = true;
+    root.add(unit);
+    root.add(meshBox(u.w * 0.65, 0.05, u.d * 0.5, ventMat, u.x, totalH + 0.32 + u.h + 0.03, u.z));
+    // low vent collar (not a tall antenna-like stick)
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.12, 10), ventMat);
+    stack.position.set(u.x + u.w * 0.22, totalH + 0.32 + u.h + 0.08, u.z);
+    root.add(stack);
+  }
+
+  // mechanical penthouse — low grey box
+  const pent = meshBox(2.8, 0.95, 2.1, mat('#9aa6b2', { metalness: 0.35, roughness: 0.55 }), 3.4, totalH + 0.32 + 0.475, 1.5);
+  pent.castShadow = true;
+  root.add(pent);
+  root.add(meshBox(3.0, 0.07, 2.3, copeMat, 3.4, totalH + 0.32 + 0.99, 1.5));
 }
 
 function addExteriorSignage(root, totalH) {
-  const titleTex = createBuildingTitleTexture(BUILDING_NAME);
-  const title = new THREE.Mesh(
-    new THREE.PlaneGeometry(11, 2.4),
-    new THREE.MeshBasicMaterial({ map: titleTex, transparent: true, side: THREE.DoubleSide })
-  );
-  title.position.set(0, totalH + 0.95, BUILDING_D / 2 + 0.25);
-  root.add(title);
-  const titleBack = title.clone();
-  titleBack.position.z = -BUILDING_D / 2 - 0.25;
-  titleBack.rotation.y = Math.PI;
-  root.add(titleBack);
+  // Logo recessed into the front/back parapet face — "YAO STUDIO"
+  const fasciaMat = new THREE.MeshStandardMaterial({
+    color: '#0b1220',
+    metalness: 0.35,
+    roughness: 0.45,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: '#cbd5e1',
+    metalness: 0.65,
+    roughness: 0.32,
+  });
+
+  const parapetH = 1.35;
+  const bandW = BUILDING_W * 0.72;
+  const bandH = 0.85;
+  const bandY = totalH + 0.28 + parapetH * 0.55;
+  const bandZ = BUILDING_D / 2 + 0.5;
+
+  // dark fascia plate flush against parapet (slightly proud)
+  root.add(meshBox(bandW, bandH, 0.08, fasciaMat, 0, bandY, bandZ));
+  root.add(meshBox(bandW, bandH, 0.08, fasciaMat, 0, bandY, -bandZ));
+  // thin metal frame
+  root.add(meshBox(bandW + 0.12, 0.05, 0.1, trimMat, 0, bandY + bandH / 2 + 0.01, bandZ));
+  root.add(meshBox(bandW + 0.12, 0.05, 0.1, trimMat, 0, bandY - bandH / 2 - 0.01, bandZ));
+  root.add(meshBox(bandW + 0.12, 0.05, 0.1, trimMat, 0, bandY + bandH / 2 + 0.01, -bandZ));
+  root.add(meshBox(bandW + 0.12, 0.05, 0.1, trimMat, 0, bandY - bandH / 2 - 0.01, -bandZ));
+
+  const titleTex = createBuildingTitleTexture('YAO STUDIO');
+  const signMat = new THREE.MeshStandardMaterial({
+    map: titleTex,
+    transparent: true,
+    roughness: 0.3,
+    metalness: 0.15,
+    emissive: '#ffffff',
+    emissiveMap: titleTex,
+    emissiveIntensity: 0.28,
+    depthWrite: false,
+  });
+  const frontSign = new THREE.Mesh(new THREE.PlaneGeometry(bandW * 0.9, bandH * 0.7), signMat);
+  frontSign.position.set(0, bandY, bandZ + 0.05);
+  root.add(frontSign);
+  const backSign = frontSign.clone();
+  backSign.position.z = -bandZ - 0.05;
+  backSign.rotation.y = Math.PI;
+  root.add(backSign);
 }
 
 export function setFloorFocus(tower, floorId, dimOthers = true) {

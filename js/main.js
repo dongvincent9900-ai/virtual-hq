@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   FLOORS,
   SNAPSHOT_DATE,
@@ -54,7 +55,7 @@ scene.background = new THREE.Color('#cfe8ff');
 scene.fog = new THREE.FogExp2('#d7e9f8', 0.0045);
 
 const camera = new THREE.PerspectiveCamera(55, canvasHost.clientWidth / canvasHost.clientHeight, 0.1, 220);
-camera.position.set(22, 18, 26);
+camera.position.set(24, 16, 30);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -62,7 +63,7 @@ controls.dampingFactor = 0.07;
 controls.minDistance = 2;
 controls.maxDistance = 60;
 controls.maxPolarAngle = Math.PI * 0.49;
-controls.target.set(0, 12, 0);
+controls.target.set(0, 14, 0);
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 let lights;
@@ -211,6 +212,10 @@ function addEnvironment(scene) {
 async function boot() {
   lights = setupLighting(scene);
   env = addEnvironment(scene);
+  // Shared env map so MeshPhysicalMaterial curtain glass can reflect sky/surroundings
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
   snapshotBadge.textContent = '加载角色模型…';
   hintEl.textContent = '正在加载游戏角色资源，请稍候…';
   try {
@@ -430,7 +435,7 @@ function resetView() {
   currentFloorId = null;
   viewMode = 'exterior';
   setExteriorControls();
-  animateCamera(new THREE.Vector3(22, 18, 26), new THREE.Vector3(0, 12, 0));
+  animateCamera(new THREE.Vector3(24, 16, 30), new THREE.Vector3(0, 14, 0));
   hintEl.textContent = '拖动旋转 · 滚轮缩放 · 点击楼层进入室内（人眼高度） · 演示默认开启';
   elevTargetY = 1.2;
   resetFloorFocus(tower);

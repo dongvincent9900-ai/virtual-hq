@@ -479,33 +479,29 @@ export function createFloorSignTexture(label, accent) {
 }
 
 export function createBuildingTitleTexture(title) {
+  // Channel-letter style for rooftop fascia (e.g. "YAO STUDIO") — transparent bg, white glyphs.
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
-  canvas.height = 256;
+  canvas.height = 160;
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, 1024, 256);
-  const grad = ctx.createLinearGradient(0, 0, 1024, 0);
-  grad.addColorStop(0, 'rgba(224, 242, 254, 0.35)');
-  grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.95)');
-  grad.addColorStop(1, 'rgba(224, 242, 254, 0.35)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  const r = 24;
-  ctx.moveTo(20 + r, 40);
-  ctx.arcTo(1004, 40, 1004, 216, r);
-  ctx.arcTo(1004, 216, 20, 216, r);
-  ctx.arcTo(20, 216, 20, 40, r);
-  ctx.arcTo(20, 40, 1004, 40, r);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#0284c7';
-  ctx.lineWidth = 6;
-  ctx.stroke();
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 58px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.clearRect(0, 0, 1024, 128);
   ctx.textAlign = 'center';
-  ctx.fillText(title, 512, 150);
+  ctx.textBaseline = 'middle';
+  const label = String(title || 'YAO STUDIO').toUpperCase();
+  ctx.font = '700 72px "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  // soft depth
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+  ctx.fillText(label, 514, 86);
+  // main fill
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(label, 512, 82);
+  // thin accent underline
+  const metrics = ctx.measureText(label);
+  const tw = Math.min(metrics.width, 880);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(512 - tw / 2, 122, tw, 5);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
