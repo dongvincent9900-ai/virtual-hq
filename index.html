@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>全球独立站自动化开发 · 透明元宇宙办公大厦</title>
+  <meta name="description" content="透明玻璃幕墙元宇宙办公大厦：按楼层查看选品、建站、素材、投流、运营与培育钻石助理的工作快照。" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <div id="canvas-host" aria-label="三维办公大厦场景"></div>
+
+    <header id="topbar">
+      <div class="brand">
+        <h1 id="building-title">全球独立站自动化开发</h1>
+        <p>透明元宇宙办公大厦 · 直观查看各板块 bot 工作情况</p>
+        <span id="snapshot-badge">工作快照</span>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="btn-reset" title="回到整栋外观">整栋外观</button>
+      </div>
+    </header>
+
+    <aside id="sidebar">
+      <div class="side-card">
+        <h2>楼层导航</h2>
+        <div id="floor-list"></div>
+      </div>
+    </aside>
+
+    <section id="detail-panel" aria-live="polite">
+      <div class="detail-head">
+        <div class="accent-bar" data-field="accent"></div>
+        <div class="titles">
+          <h3 data-field="title">选择楼层或人物</h3>
+          <div class="role" data-field="role">—</div>
+        </div>
+        <button type="button" class="panel-btn" id="btn-close-detail" aria-label="关闭">关闭</button>
+      </div>
+      <div class="detail-body">
+        <div class="kv">
+          <div class="k">对应 skill</div>
+          <div class="v" data-field="skill">—</div>
+          <div class="k">工作状态</div>
+          <div class="v"><span class="status-pill" data-field="status">—</span></div>
+          <div class="k">进展摘要</div>
+          <div class="v" data-field="progress">点击楼层或人物，查看当天工作快照。</div>
+        </div>
+        <p class="note">界面展示的是已核实的工作快照，不是实时直播数据；实盘广告发布、主题上线与客户回复仍由人工确认。</p>
+      </div>
+    </section>
+
+    <div id="hint">拖动旋转 · 滚轮缩放 · 点击楼层或人物</div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
