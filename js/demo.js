@@ -113,6 +113,7 @@ export class DemoController {
       avatar.userData.groundRing.material.color.set(STATUS_DEFS[statusKey]?.color || '#94a3b8');
       avatar.userData.groundRing.material.opacity = statusKey === 'help' ? 0.55 : 0.28;
     }
+    avatar.userData.syncAnim?.();
   }
 
   _planWalk(avatar, statusKey) {
@@ -145,17 +146,23 @@ export class DemoController {
   }
 
   update(dt) {
-    // 行走
+    // 行走 + 动画状态
     for (const avatar of this.tower.agentMeshes) {
       const id = avatar.userData.agentId;
       const st = this.runtime.get(id);
       if (!st?.movable || !st.path) {
-        // 轻柔呼吸感
+        if (avatar.userData.walking) {
+          avatar.userData.walking = false;
+          avatar.position.y = avatar.userData.baseY ?? 0.22;
+          avatar.userData.syncAnim?.();
+        }
         continue;
       }
       const goal = st.path[st.pathIdx];
       if (!goal) {
         st.path = null;
+        avatar.userData.walking = false;
+        avatar.userData.syncAnim?.();
         continue;
       }
       const dx = goal.x - avatar.position.x;
@@ -166,21 +173,27 @@ export class DemoController {
         st.pathIdx += 1;
         if (st.pathIdx >= st.path.length) {
           st.path = null;
+          avatar.userData.walking = false;
+          avatar.position.y = avatar.userData.baseY ?? 0.22;
           // 面向工位或休息
           if (st.statusKey === 'idle' && avatar.userData.restFacing != null) {
             avatar.rotation.y = avatar.userData.restFacing;
           } else if (avatar.userData.homeFacing != null) {
             avatar.rotation.y = avatar.userData.homeFacing;
           }
+          avatar.userData.syncAnim?.();
         }
         continue;
+      }
+      if (!avatar.userData.walking) {
+        avatar.userData.walking = true;
+        avatar.userData.syncAnim?.();
       }
       const step = Math.min(dist, speed * dt);
       avatar.position.x += (dx / dist) * step;
       avatar.position.z += (dz / dist) * step;
       avatar.rotation.y = Math.atan2(dx, dz);
-      // 走路轻晃
-      avatar.position.y = (avatar.userData.baseY ?? 0.22) + Math.abs(Math.sin(performance.now() * 0.012)) * 0.03;
+      avatar.position.y = avatar.userData.baseY ?? 0.22;
     }
 
     if (!this.enabled) return;

@@ -12,6 +12,7 @@ import {
   sanitizeNote,
 } from './data.js';
 import { buildTower, FLOOR_HEIGHT, BUILDING_W, BUILDING_D, resetFloorFocus, setFloorFocus } from './building.js';
+import { preloadCharacters } from './avatars.js';
 import { DemoController, enrichAgentDetail } from './demo.js';
 import { ConfettiSystem } from './confetti.js';
 import { fetchBtcQuote, formatBtcLine, getCachedBtc } from './btc.js';
@@ -64,10 +65,11 @@ controls.maxPolarAngle = Math.PI * 0.49;
 controls.target.set(0, 12, 0);
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
-const lights = setupLighting(scene);
-const env = addEnvironment(scene);
-const tower = buildTower(scene);
-const confetti = new ConfettiSystem(scene);
+let lights;
+let env;
+let tower;
+let confetti;
+let demo;
 
 let elevTargetY = 1.2;
 let viewMode = 'exterior'; // exterior | interior
@@ -77,15 +79,203 @@ let demoEnabled = DEMO_MODE_DEFAULT;
 const keys = new Set();
 const stick = { x: 0, y: 0, active: false };
 
-const demo = new DemoController({
-  tower,
-  confetti,
-  onStatusChange: () => renderBotList(),
-});
-demo.setEnabled(demoEnabled);
-demo.syncAllVisuals();
+function setupLighting(scene) {
+  const hemi = new THREE.HemisphereLight('#f0f9ff', '#94a3b8', 0.95);
+  scene.add(hemi);
 
-// UI floor list
+  const sun = new THREE.DirectionalLight('#fff7ed', 1.55);
+  sun.position.set(22, 42, 18);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 2;
+  sun.shadow.camera.far = 90;
+  sun.shadow.camera.left = -30;
+  sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 35;
+  sun.shadow.camera.bottom = -10;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun);
+
+  const fill = new THREE.DirectionalLight('#dbeafe', 0.65);
+  fill.position.set(-18, 16, -14);
+  scene.add(fill);
+
+  const ambient = new THREE.AmbientLight('#e2e8f0', 0.55);
+  scene.add(ambient);
+
+  const warm = new THREE.PointLight('#fff1c7', 0.45, 48, 2);
+  warm.position.set(0, 10, 0);
+  scene.add(warm);
+
+  // 夜间楼层暖光（白天强度为 0）
+  const floorLamps = [];
+  for (let i = 0; i < 8; i++) {
+    const lamp = new THREE.PointLight('#fbbf24', 0, 12, 2);
+    lamp.position.set(0, i * 3.6 + 2.4, 0);
+    scene.add(lamp);
+    floorLamps.push(lamp);
+  }
+
+  return { hemi, sun, fill, ambient, warm, floorLamps };
+}
+
+function addEnvironment(scene) {
+  const daySkyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `varying vec3 vPos; void main(){ vPos=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec3 vPos;
+      void main(){
+        float h = normalize(vPos).y;
+        vec3 zenith = vec3(0.45, 0.72, 0.95);
+        vec3 mid = vec3(0.70, 0.86, 0.98);
+        vec3 horizon = vec3(0.93, 0.96, 0.99);
+        vec3 ground = vec3(0.78, 0.84, 0.88);
+        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.28, h));
+        col = mix(col, zenith, smoothstep(0.25, 0.9, h));
+        col = mix(ground, col, smoothstep(-0.25, 0.05, h));
+        float sun = pow(max(0.0, dot(normalize(vPos), normalize(vec3(0.35, 0.55, 0.2)))), 28.0);
+        col += vec3(1.0, 0.95, 0.82) * sun * 0.35;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const nightSkyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `varying vec3 vPos; void main(){ vPos=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec3 vPos;
+      void main(){
+        float h = normalize(vPos).y;
+        vec3 zenith = vec3(0.02, 0.04, 0.10);
+        vec3 mid = vec3(0.05, 0.08, 0.16);
+        vec3 horizon = vec3(0.10, 0.12, 0.20);
+        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.35, h));
+        col = mix(col, zenith, smoothstep(0.3, 0.95, h));
+        float star = step(0.997, fract(sin(dot(normalize(vPos).xy, vec2(12.9898,78.233))) * 43758.5453));
+        col += vec3(star) * 0.65 * smoothstep(0.1, 0.6, h);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(110, 32, 20), daySkyMat);
+  scene.add(sky);
+
+  const city = new THREE.Group();
+  const cityWindows = [];
+  const facadeColors = ['#e2e8f0', '#cbd5e1', '#f1f5f9', '#dbeafe', '#e0e7ff'];
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const r = 38 + (i % 5) * 4 + Math.random() * 6;
+    const h = 3 + Math.random() * 14;
+    const w = 1.5 + Math.random() * 2.5;
+    const bMat = new THREE.MeshStandardMaterial({
+      color: facadeColors[i % facadeColors.length],
+      roughness: 0.85,
+      metalness: 0.08,
+    });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat);
+    b.position.set(Math.cos(a) * r, h / 2 - 0.05, Math.sin(a) * r);
+    city.add(b);
+    if (Math.random() > 0.35) {
+      const win = new THREE.Mesh(
+        new THREE.PlaneGeometry(w * 0.7, h * 0.55),
+        new THREE.MeshBasicMaterial({
+          color: '#93c5fd',
+          transparent: true,
+          opacity: 0.35,
+        })
+      );
+      win.position.copy(b.position);
+      win.position.y = h * 0.45;
+      win.lookAt(0, win.position.y, 0);
+      city.add(win);
+      cityWindows.push(win);
+    }
+  }
+  scene.add(city);
+
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(70, 64),
+    new THREE.MeshStandardMaterial({ color: '#c5d0db', roughness: 1, metalness: 0 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.08;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  return { sky, daySkyMat, nightSkyMat, city, cityWindows, ground };
+}
+
+
+async function boot() {
+  lights = setupLighting(scene);
+  env = addEnvironment(scene);
+  snapshotBadge.textContent = '加载角色模型…';
+  hintEl.textContent = '正在加载游戏角色资源，请稍候…';
+  try {
+    await preloadCharacters((done, total) => {
+      snapshotBadge.textContent = `加载角色 ${done}/${total}`;
+    });
+  } catch (err) {
+    console.error('character preload failed', err);
+    snapshotBadge.textContent = '角色加载异常 · 备用形象';
+  }
+
+  try {
+    tower = buildTower(scene);
+  } catch (err) {
+    console.error('buildTower failed', err);
+    throw err;
+  }
+  confetti = new ConfettiSystem(scene);
+  demo = new DemoController({
+    tower,
+    confetti,
+    onStatusChange: () => {
+      if (typeof renderBotList === 'function') renderBotList();
+    },
+  });
+  demo.setEnabled(demoEnabled);
+  snapshotBadge.textContent = `演示 · ${SNAPSHOT_DATE} · ${SNAPSHOT_ZONE}`;
+
+  try {
+    startApp();
+  } catch (err) {
+    console.error('startApp failed', err);
+    throw err;
+  }
+  demo.syncAllVisuals();
+}
+
+// UI floor list (filled in startApp)
+function renderBotList() {
+  const rows = demo.getAllStates();
+  botList.innerHTML = rows
+    .map((r) => {
+      const st = STATUS_DEFS[r.statusKey] || { label: r.statusKey, color: r.color };
+      return `<button type="button" class="bot-row" data-agent="${r.id}" data-floor="${r.floorId}">
+        <span class="dot" style="background:${st.color}"></span>
+        <span>
+          <strong>${r.name}</strong>
+          <div class="meta">${r.role} · ${r.floorLabel}${r.reserved ? ' · 预留' : ''}</div>
+          <span class="pill" style="border-color:${st.color};color:${st.color}">${st.label}</span>
+          <div class="note">${sanitizeNote(r.note, 42)}</div>
+        </span>
+      </button>`;
+    })
+    .join('');
+  botList.querySelectorAll('.bot-row').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-agent');
+      const floorId = btn.getAttribute('data-floor');
+      if (floorId) enterFloor(floorId);
+      showAgent(id);
+    });
+  });
+}
+
+function startApp() {
 FLOORS.slice()
   .reverse()
   .forEach((f) => {
@@ -247,31 +437,7 @@ function resetView() {
   updateMobileStickVisibility();
 }
 
-function renderBotList() {
-  const rows = demo.getAllStates();
-  botList.innerHTML = rows
-    .map((r) => {
-      const st = STATUS_DEFS[r.statusKey] || { label: r.statusKey, color: r.color };
-      return `<button type="button" class="bot-row" data-agent="${r.id}" data-floor="${r.floorId}">
-        <span class="dot" style="background:${st.color}"></span>
-        <span>
-          <strong>${r.name}</strong>
-          <div class="meta">${r.role} · ${r.floorLabel}${r.reserved ? ' · 预留' : ''}</div>
-          <span class="pill" style="border-color:${st.color};color:${st.color}">${st.label}</span>
-          <div class="note">${sanitizeNote(r.note, 42)}</div>
-        </span>
-      </button>`;
-    })
-    .join('');
-  botList.querySelectorAll('.bot-row').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-agent');
-      const floorId = btn.getAttribute('data-floor');
-      if (floorId) enterFloor(floorId);
-      showAgent(id);
-    });
-  });
-}
+
 
 function updateDemoButton() {
   btnDemo.classList.toggle('on', demoEnabled);
@@ -349,134 +515,6 @@ function animateCamera(toPos, toTarget) {
     controls.target.lerpVectors(fromTarget, toTarget, e);
     if (t >= 1) camAnim = null;
   };
-}
-
-function setupLighting(scene) {
-  const hemi = new THREE.HemisphereLight('#f0f9ff', '#94a3b8', 0.95);
-  scene.add(hemi);
-
-  const sun = new THREE.DirectionalLight('#fff7ed', 1.55);
-  sun.position.set(22, 42, 18);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.near = 2;
-  sun.shadow.camera.far = 90;
-  sun.shadow.camera.left = -30;
-  sun.shadow.camera.right = 30;
-  sun.shadow.camera.top = 35;
-  sun.shadow.camera.bottom = -10;
-  sun.shadow.bias = -0.0004;
-  scene.add(sun);
-
-  const fill = new THREE.DirectionalLight('#dbeafe', 0.65);
-  fill.position.set(-18, 16, -14);
-  scene.add(fill);
-
-  const ambient = new THREE.AmbientLight('#e2e8f0', 0.55);
-  scene.add(ambient);
-
-  const warm = new THREE.PointLight('#fff1c7', 0.45, 48, 2);
-  warm.position.set(0, 10, 0);
-  scene.add(warm);
-
-  // 夜间楼层暖光（白天强度为 0）
-  const floorLamps = [];
-  for (let i = 0; i < 8; i++) {
-    const lamp = new THREE.PointLight('#fbbf24', 0, 12, 2);
-    lamp.position.set(0, i * 3.6 + 2.4, 0);
-    scene.add(lamp);
-    floorLamps.push(lamp);
-  }
-
-  return { hemi, sun, fill, ambient, warm, floorLamps };
-}
-
-function addEnvironment(scene) {
-  const daySkyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    vertexShader: `varying vec3 vPos; void main(){ vPos=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader: `
-      varying vec3 vPos;
-      void main(){
-        float h = normalize(vPos).y;
-        vec3 zenith = vec3(0.45, 0.72, 0.95);
-        vec3 mid = vec3(0.70, 0.86, 0.98);
-        vec3 horizon = vec3(0.93, 0.96, 0.99);
-        vec3 ground = vec3(0.78, 0.84, 0.88);
-        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.28, h));
-        col = mix(col, zenith, smoothstep(0.25, 0.9, h));
-        col = mix(ground, col, smoothstep(-0.25, 0.05, h));
-        float sun = pow(max(0.0, dot(normalize(vPos), normalize(vec3(0.35, 0.55, 0.2)))), 28.0);
-        col += vec3(1.0, 0.95, 0.82) * sun * 0.35;
-        gl_FragColor = vec4(col, 1.0);
-      }`,
-  });
-  const nightSkyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    vertexShader: `varying vec3 vPos; void main(){ vPos=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader: `
-      varying vec3 vPos;
-      void main(){
-        float h = normalize(vPos).y;
-        vec3 zenith = vec3(0.02, 0.04, 0.10);
-        vec3 mid = vec3(0.05, 0.08, 0.16);
-        vec3 horizon = vec3(0.10, 0.12, 0.20);
-        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.35, h));
-        col = mix(col, zenith, smoothstep(0.3, 0.95, h));
-        float star = step(0.997, fract(sin(dot(normalize(vPos).xy, vec2(12.9898,78.233))) * 43758.5453));
-        col += vec3(star) * 0.65 * smoothstep(0.1, 0.6, h);
-        gl_FragColor = vec4(col, 1.0);
-      }`,
-  });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(110, 32, 20), daySkyMat);
-  scene.add(sky);
-
-  const city = new THREE.Group();
-  const cityWindows = [];
-  const facadeColors = ['#e2e8f0', '#cbd5e1', '#f1f5f9', '#dbeafe', '#e0e7ff'];
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    const r = 38 + (i % 5) * 4 + Math.random() * 6;
-    const h = 3 + Math.random() * 14;
-    const w = 1.5 + Math.random() * 2.5;
-    const bMat = new THREE.MeshStandardMaterial({
-      color: facadeColors[i % facadeColors.length],
-      roughness: 0.85,
-      metalness: 0.08,
-    });
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat);
-    b.position.set(Math.cos(a) * r, h / 2 - 0.05, Math.sin(a) * r);
-    city.add(b);
-    if (Math.random() > 0.35) {
-      const win = new THREE.Mesh(
-        new THREE.PlaneGeometry(w * 0.7, h * 0.55),
-        new THREE.MeshBasicMaterial({
-          color: '#93c5fd',
-          transparent: true,
-          opacity: 0.35,
-        })
-      );
-      win.position.copy(b.position);
-      win.position.y = h * 0.45;
-      win.lookAt(0, win.position.y, 0);
-      city.add(win);
-      cityWindows.push(win);
-    }
-  }
-  scene.add(city);
-
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(70, 64),
-    new THREE.MeshStandardMaterial({ color: '#c5d0db', roughness: 1, metalness: 0 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.08;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  return { sky, daySkyMat, nightSkyMat, city, cityWindows, ground };
 }
 
 function updateWalk(dt) {
@@ -614,12 +652,9 @@ function tick() {
   }
 
   for (const avatar of tower.agentMeshes) {
-    const st = demo.getState(avatar.userData.agentId);
-    const moving = st?.path;
-    if (moving) continue; // 走路时 demo 已处理 y
-    const phase = avatar.userData.phase || 0;
-    const base = avatar.userData.baseY ?? 0.22;
-    avatar.position.y = base + Math.sin(t * 1.6 + phase) * 0.012;
+    if (avatar.userData.mixer) {
+      avatar.userData.mixer.update(dt);
+    }
     const badge = avatar.userData.statusBadge;
     if (badge?.userData?.ring) {
       badge.userData.ring.rotation.z = t * 1.2;
@@ -652,9 +687,10 @@ window.__virtualHQ = {
   controls,
   renderer,
   scene,
-  tower,
-  demo,
+  get tower() { return tower; },
+  get demo() { return demo; },
   setNight,
+  cancelCamAnim() { camAnim = null; },
   get viewMode() {
     return viewMode;
   },
@@ -662,3 +698,9 @@ window.__virtualHQ = {
     return isNight;
   },
 };
+} // end startApp
+
+boot().catch((err) => {
+  console.error('boot failed', err && (err.stack || err.message || String(err)));
+  hintEl.textContent = '启动失败，请刷新重试';
+});

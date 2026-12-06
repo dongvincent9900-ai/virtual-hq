@@ -464,10 +464,10 @@ function placeAgentAtDesk(fg, floor, agent, x, z, pickables, agentMeshes, screen
   (station.userData.screens || []).forEach((s) => screenMeshes.push(s));
 
   const avatar = createAgentAvatar(agent, floor.accent);
-  avatar.scale.setScalar(1.1);
   let homeFacing;
   if (agent.pose === 'typing' || agent.pose === 'reviewing') {
-    avatar.position.set(x, 0.22, z + 0.55);
+    // 站在椅后一点，避免穿进椅子
+    avatar.position.set(x, 0.22, z + 0.78);
     homeFacing = Math.PI + (opts.rotY || 0);
     avatar.rotation.y = homeFacing;
   } else if (agent.pose === 'presenting') {
@@ -583,13 +583,13 @@ function decorateLobby(fg, floor, pickables, agentMeshes, screenMeshes) {
   const agent = floor.agents[0];
   agent._floorId = floor.id;
   const avatar = createAgentAvatar(agent, floor.accent);
-  avatar.scale.setScalar(1.12);
-  avatar.position.set(0.3, 0.22, 0.85);
-  avatar.rotation.y = Math.PI;
+  // 大厅接待：站在前台外侧，面朝入口（+Z），便于正面看见脸
+  avatar.position.set(0.2, 0.22, 2.35);
+  avatar.rotation.y = 0;
   avatar.userData.floorId = floor.id;
   avatar.userData.baseY = 0.22;
-  avatar.userData.homePos = { x: 0.3, z: 0.85 };
-  avatar.userData.homeFacing = Math.PI;
+  avatar.userData.homePos = { x: 0.2, z: 2.35 };
+  avatar.userData.homeFacing = 0;
   avatar.userData.restPos = { x: 3.6, z: 2.0 };
   avatar.userData.restFacing = Math.PI;
   fg.add(avatar);

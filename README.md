@@ -1,6 +1,6 @@
 # 全球独立站自动化开发 · 透明元宇宙办公大厦
 
-可在浏览器打开的 **3D AI 团队多层办公室**（静态前端）：现代玻璃幕墙、各业务楼层独立工位、演示状态循环、昼夜切换，以及会议室公开 BTC 行情板。进入楼层后以约 1.6m 人眼高度环顾，可用 WASD（手机可拖动摇杆）走动。
+可在浏览器打开的 **3D AI 团队多层办公室**（静态前端）：现代玻璃幕墙、各业务楼层独立工位、**可辨认的游戏风格角色**、演示状态循环、昼夜切换，以及会议室公开 BTC 行情板。进入楼层后以约 1.6m 人眼高度环顾，可用 WASD（手机可拖动摇杆）走动。
 
 > **本阶段范围**：只做前端场景与演示模式，**没有**实时后端、上报接口、Token 或云主机。状态由浏览器内演示循环驱动，并标明「演示」。快照日期标识为 **2026-12-06（Asia/Shanghai）**。
 
@@ -54,10 +54,33 @@ python3 -m http.server 8765
 
 会议室 BTC：前端请求公开市场接口（CoinGecko / Binance 公共行情），**无交易账户**；失败时显示友好降级文案，不打断场景。
 
+
+## 角色资产（游戏角色）
+
+Bot 使用 **Quaternius** 的模块化低多边形角色（CC0），本地 vendor 在 `models/characters/`，不依赖外部直链：
+
+| 文件 | 角色 | 原包装备型 |
+|------|------|------------|
+| `niujinjin.glb` | 协调员 牛金金 | Ultimate Modular Women · Suit |
+| `selection.glb` | 选品助理 | Women · Casual |
+| `builder.glb` | 建站助理 | Men · Casual |
+| `creative.glb` | 素材助理 | Women · Punk |
+| `ads.glb` | 投流助理 | Men · Suit |
+| `ops.glb` | 运营助理 | Men · Worker |
+| `diamonds.glb` | 培育钻石助理 | Women · Adventurer |
+| `codex.glb` | Codex 预留位 | Men · Spacesuit |
+| `guide.glb` | 大厅接待 | Women · Worker |
+
+- 许可证：**CC0 1.0**（详见 `models/LICENSE.txt`）
+- 上游：https://quaternius.com/packs/ultimatemodularcharacters.html 、 https://quaternius.com/packs/ultimatemodularwomen.html
+- 走路 / 闲置 / 打字 / 审阅 / 展示 / 求助动画为项目自制关键帧（绑在 CharacterArmature 骨骼上），不是 Mixamo 再分发
+- 衣装会按各 Bot 品牌色做轻度染色，并保留独立造型差异（西装 / 工装 / 朋克 / 冒险装 / 宇航服等）
+
 ## 技术
 
-- 静态单页 + CDN [three.js](https://threejs.org/)（import map，r170）
-- 主要文件：`js/main.js`、`js/building.js`、`js/furniture.js`、`js/avatars.js`、`js/data.js`、`js/demo.js`、`js/btc.js`、`js/confetti.js`
+- 静态单页 + CDN [three.js](https://threejs.org/)（import map，r170；含 GLTFLoader / SkeletonUtils / AnimationMixer）
+- 主要文件：`js/main.js`、`js/building.js`、`js/furniture.js`、`js/avatars.js`、`js/character-anims.js`、`js/data.js`、`js/demo.js`、`js/btc.js`、`js/confetti.js`
+- 角色模型：`models/characters/*.glb`（约 7–8MB）
 - 保留 `.nojekyll`，可直接部署到 GitHub Pages
 - 未提交任何密钥；网页不展示账号、私信、金额
 
@@ -91,7 +114,7 @@ node scripts/capture-previews.mjs
 
 - **无实时后端**：状态不是 Bot 真机上报，仅为前端演示循环
 - **未做**：上报 API、Token、CLI、云主机部署、鉴权
-- 人物为风格化低多边形；未做完整导航网格（走路为简单折线）
+- 人物为 Quaternius 风格化游戏角色（非扫描写实）；未做完整导航网格（走路为折线 + 骨骼动画）
 - 公开 BTC 接口可能被网络/CORS/限流影响，已做降级文案
 - 移动端可浏览；大量透明幕墙在低端 GPU 上可能降帧
 - 实盘广告、主题发布与客户回复不在本可视化内自动执行
