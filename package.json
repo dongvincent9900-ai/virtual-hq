@@ -1,0 +1,16 @@
+{
+  "name": "virtual-hq",
+  "version": "1.0.0",
+  "description": "3D AI 团队多层办公室静态页：玻璃幕墙、独立工位、演示状态、昼夜切换与公开 BTC 行情。package 仅供预览截图。",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}

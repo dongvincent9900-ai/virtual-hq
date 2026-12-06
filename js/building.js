@@ -32,6 +32,8 @@ import {
   createOfficeChair,
   createDesk,
   createNameplate,
+  createRestZoneMarker,
+  createBtcBoard,
   makeDirectoryTexture,
   makeLogoWallTexture,
   makeMockupTexture,
@@ -93,6 +95,8 @@ function stoneMat() {
 export function buildTower(scene) {
   const root = new THREE.Group();
   root.name = 'tower';
+  root.userData.nightEmissives = [];
+  root.userData.btcBoard = null;
 
   const pickables = [];
   const floorGroups = {};
@@ -112,6 +116,7 @@ export function buildTower(scene) {
     const fg = buildFloor(floor, pickables, agentMeshes, screenMeshes);
     root.add(fg);
     floorGroups[floor.id] = fg;
+    if (fg.userData.btcBoard) root.userData.btcBoard = fg.userData.btcBoard;
   }
 
   addRoof(root, totalH);
@@ -128,6 +133,8 @@ export function buildTower(scene) {
     elevatorCar: car,
     totalHeight: totalH,
     levels,
+    btcBoard: root.userData.btcBoard || null,
+    nightEmissives: root.userData.nightEmissives || [],
     bounds: {
       minX: -BUILDING_W / 2 + 1.2,
       maxX: BUILDING_W / 2 - 2.4,
@@ -458,20 +465,33 @@ function placeAgentAtDesk(fg, floor, agent, x, z, pickables, agentMeshes, screen
 
   const avatar = createAgentAvatar(agent, floor.accent);
   avatar.scale.setScalar(1.1);
+  let homeFacing;
   if (agent.pose === 'typing' || agent.pose === 'reviewing') {
     avatar.position.set(x, 0.22, z + 0.55);
-    avatar.rotation.y = Math.PI + (opts.rotY || 0);
+    homeFacing = Math.PI + (opts.rotY || 0);
+    avatar.rotation.y = homeFacing;
   } else if (agent.pose === 'presenting') {
     avatar.position.set(x + 0.85, 0.22, z + 0.25);
-    avatar.rotation.y = -Math.PI / 2.4;
+    homeFacing = -Math.PI / 2.4;
+    avatar.rotation.y = homeFacing;
   } else {
     avatar.position.set(x + (opts.standOffX ?? 0.85), 0.22, z + (opts.standOffZ ?? 0.35));
-    avatar.rotation.y = opts.standRotY ?? -Math.PI / 2;
+    homeFacing = opts.standRotY ?? -Math.PI / 2;
+    avatar.rotation.y = homeFacing;
   }
   avatar.userData.floorId = floor.id;
+  avatar.userData.baseY = 0.22;
+  avatar.userData.homePos = { x: avatar.position.x, z: avatar.position.z };
+  avatar.userData.homeFacing = homeFacing;
+  // 同层休息点：靠窗/过道侧，避开桌子
+  const restX = opts.restX ?? Math.min(4.2, x + 3.2);
+  const restZ = opts.restZ ?? (z > 0 ? -2.6 : 2.6);
+  avatar.userData.restPos = { x: restX, z: restZ };
+  avatar.userData.restFacing = opts.restFacing ?? Math.PI;
   fg.add(avatar);
   pickables.push(avatar);
   agentMeshes.push(avatar);
+  return avatar;
 }
 
 function decorateLobby(fg, floor, pickables, agentMeshes, screenMeshes) {
@@ -533,10 +553,18 @@ function decorateLobby(fg, floor, pickables, agentMeshes, screenMeshes) {
   welcome.position.set(4.5, 1.4, -1.7);
   fg.add(welcome);
 
-  // pantry hint
+  // 茶水间（专属装饰）
   const pantry = createPantryNook();
   pantry.position.set(-4.8, 0.22, -3.5);
   fg.add(pantry);
+
+  // 休息区（大厅清晰标识；空闲角色可走来）
+  const rest = createRestZoneMarker(floor.accent);
+  rest.position.set(3.6, 0.22, 2.4);
+  fg.add(rest);
+  // 把右侧沙发挪到休息区更贴标识
+  sofa2.position.set(3.6, 0.22, 2.55);
+  sofa2.rotation.y = -0.15;
 
   // elevator hall signage
   const elevSign = new THREE.Mesh(
@@ -559,6 +587,11 @@ function decorateLobby(fg, floor, pickables, agentMeshes, screenMeshes) {
   avatar.position.set(0.3, 0.22, 0.85);
   avatar.rotation.y = Math.PI;
   avatar.userData.floorId = floor.id;
+  avatar.userData.baseY = 0.22;
+  avatar.userData.homePos = { x: 0.3, z: 0.85 };
+  avatar.userData.homeFacing = Math.PI;
+  avatar.userData.restPos = { x: 3.6, z: 2.0 };
+  avatar.userData.restFacing = Math.PI;
   fg.add(avatar);
   pickables.push(avatar);
   agentMeshes.push(avatar);
@@ -568,10 +601,16 @@ function decorateLobby(fg, floor, pickables, agentMeshes, screenMeshes) {
   nameplate.userData = { type: 'agent', agentId: agent.id, floorId: floor.id };
   fg.add(nameplate);
   pickables.push(nameplate);
+
+  // 供其他楼层空闲时参考的大厅休息点（存在 floor group userData）
+  fg.userData.restPos = { x: 3.6, z: 2.0 };
 }
 
 function decorateOps(fg, floor, pickables, agentMeshes, screenMeshes) {
-  placeAgentAtDesk(fg, floor, floor.agents[0], -2.2, -1.0, pickables, agentMeshes, screenMeshes);
+  placeAgentAtDesk(fg, floor, floor.agents[0], -2.2, -1.0, pickables, agentMeshes, screenMeshes, {
+    restX: 4.0,
+    restZ: 2.6,
+  });
 
   // extra desks
   const desk2 = createDesk(floor.accent, false);
@@ -618,7 +657,10 @@ function decorateOps(fg, floor, pickables, agentMeshes, screenMeshes) {
 }
 
 function decorateSelection(fg, floor, pickables, agentMeshes, screenMeshes) {
-  placeAgentAtDesk(fg, floor, floor.agents[0], -1.8, -0.8, pickables, agentMeshes, screenMeshes);
+  placeAgentAtDesk(fg, floor, floor.agents[0], -1.8, -0.8, pickables, agentMeshes, screenMeshes, {
+    restX: 4.0,
+    restZ: 2.6,
+  });
 
   const shelf1 = createBookshelf(floor.accent);
   shelf1.position.set(-5.2, 0.22, -2.5);
@@ -665,7 +707,20 @@ function decorateSelection(fg, floor, pickables, agentMeshes, screenMeshes) {
 }
 
 function decorateStorefront(fg, floor, pickables, agentMeshes, screenMeshes) {
-  placeAgentAtDesk(fg, floor, floor.agents[0], -2.4, -0.6, pickables, agentMeshes, screenMeshes, { dual: true });
+  placeAgentAtDesk(fg, floor, floor.agents[0], -2.4, -0.6, pickables, agentMeshes, screenMeshes, {
+    dual: true,
+    restX: 4.0,
+    restZ: 2.8,
+  });
+  // Codex 等接入预留工位
+  const codex = floor.agents.find((a) => a.id === 'codex-reserved') || floor.agents[1];
+  if (codex) {
+    placeAgentAtDesk(fg, floor, codex, 1.6, -0.8, pickables, agentMeshes, screenMeshes, {
+      dual: true,
+      restX: 4.0,
+      restZ: 2.8,
+    });
+  }
 
   const desk2 = createDesk(floor.accent, true);
   desk2.position.set(1.5, 0.22, -1.0);
@@ -736,7 +791,11 @@ function decorateCreative(fg, floor, pickables, agentMeshes, screenMeshes) {
   fg.add(tray);
 
   // editing desk + agent
-  placeAgentAtDesk(fg, floor, floor.agents[0], 2.0, 0.5, pickables, agentMeshes, screenMeshes, { dual: true });
+  placeAgentAtDesk(fg, floor, floor.agents[0], 2.0, 0.5, pickables, agentMeshes, screenMeshes, {
+    dual: true,
+    restX: -3.5,
+    restZ: 2.8,
+  });
 
   const mon = createWallMonitor(floor.accent, 1.8, 1.0);
   mon.position.set(4.5, 2.0, -BUILDING_D / 2 + 0.4);
@@ -782,7 +841,10 @@ function decorateAds(fg, floor, pickables, agentMeshes, screenMeshes) {
     fg.add(c);
   }
 
-  placeAgentAtDesk(fg, floor, floor.agents[0], -3.5, 2.2, pickables, agentMeshes, screenMeshes);
+  placeAgentAtDesk(fg, floor, floor.agents[0], -3.5, 2.2, pickables, agentMeshes, screenMeshes, {
+    restX: 4.0,
+    restZ: -2.6,
+  });
 
   // campaign board
   const camp = createWhiteboard(makeSignTexture(['活动排期', '实验卡 · 预算复盘'], floor.accent, { w: 512, h: 300 }));
@@ -823,6 +885,8 @@ function decorateDiamonds(fg, floor, pickables, agentMeshes, screenMeshes) {
   fg.add(chairA, chairB);
 
   placeAgentAtDesk(fg, floor, floor.agents[0], -2.5, 1.5, pickables, agentMeshes, screenMeshes, {
+    restX: 4.0,
+    restZ: -2.4,
     standOffX: 0.2,
     standOffZ: 1.1,
     standRotY: Math.PI,
@@ -854,6 +918,9 @@ function decorateCoord(fg, floor, pickables, agentMeshes, screenMeshes) {
     standOffX: 0.9,
     standOffZ: 0.5,
     standRotY: -0.4,
+    restX: -1.0,
+    restZ: 2.8,
+    restFacing: Math.PI,
   });
 
   // glass meeting room
@@ -884,6 +951,11 @@ function decorateCoord(fg, floor, pickables, agentMeshes, screenMeshes) {
     if (z < 1) c.rotation.y = Math.PI;
     room.add(c);
   }
+  // 公开 BTC 行情板（无交易账户）
+  const btc = createBtcBoard(1.7, 1.05);
+  btc.position.set(3.2, 1.85, -1.0);
+  room.add(btc);
+  fg.userData.btcBoard = btc;
   fg.add(room);
 
   // strategy board

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createDesk, createOfficeChair, createNameplate, mat } from './furniture.js';
+import { STATUS_DEFS } from './data.js';
 
 const GEO = {
   head: new THREE.SphereGeometry(0.18, 16, 14),
@@ -12,7 +13,7 @@ const GEO = {
   hand: new THREE.SphereGeometry(0.05, 8, 8),
 };
 
-/** 可辨认的低多边形人物：身体、服装、发型与配饰区分 */
+/** 可辨认的低多边形人物：身体、服装、发型、配饰与状态灯 */
 export function createAgentAvatar(agent, floorAccent) {
   const g = new THREE.Group();
   g.name = `agent:${agent.id}`;
@@ -119,8 +120,37 @@ export function createAgentAvatar(agent, floorAccent) {
     g.add(band, cupL, cupR);
   }
 
+  // 头顶状态灯
+  const statusKey = agent.statusKey || 'idle';
+  const statusColor = STATUS_DEFS[statusKey]?.color || floorAccent || o.accent;
+  const badge = new THREE.Mesh(
+    new THREE.SphereGeometry(0.07, 12, 10),
+    new THREE.MeshStandardMaterial({
+      color: statusColor,
+      emissive: statusColor,
+      emissiveIntensity: 0.65,
+      roughness: 0.35,
+    })
+  );
+  badge.position.y = 1.62;
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.11, 0.015, 8, 20),
+    new THREE.MeshBasicMaterial({ color: statusColor, transparent: true, opacity: 0.85 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 1.62;
+  badge.userData.ring = ring;
+  // 需要帮助时的感叹号
+  const helpMark = makeHelpSprite();
+  helpMark.position.y = 1.82;
+  helpMark.visible = statusKey === 'help';
+  badge.userData.helpMark = helpMark;
+  g.add(badge, ring, helpMark);
+  g.userData.statusBadge = badge;
+
   g.userData.baseY = 0;
   g.userData.phase = Math.random() * Math.PI * 2;
+  g.userData.statusKey = statusKey;
 
   const hit = new THREE.Mesh(
     new THREE.BoxGeometry(0.55, 1.55, 0.45),
@@ -130,20 +160,58 @@ export function createAgentAvatar(agent, floorAccent) {
   hit.userData = g.userData;
   g.add(hit);
 
-  const ring = new THREE.Mesh(
+  const groundRing = new THREE.Mesh(
     new THREE.RingGeometry(0.22, 0.32, 32),
     new THREE.MeshBasicMaterial({
-      color: floorAccent || o.accent,
+      color: statusColor,
       transparent: true,
       opacity: 0.28,
       side: THREE.DoubleSide,
     })
   );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.02;
-  g.add(ring);
+  groundRing.rotation.x = -Math.PI / 2;
+  groundRing.position.y = 0.02;
+  g.add(groundRing);
+  g.userData.groundRing = groundRing;
+
+  if (agent.reserved) {
+    const dash = new THREE.Mesh(
+      new THREE.RingGeometry(0.34, 0.4, 24),
+      new THREE.MeshBasicMaterial({
+        color: '#94a3b8',
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+      })
+    );
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.y = 0.025;
+    g.add(dash);
+  }
 
   return g;
+}
+
+function makeHelpSprite() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f97316';
+  ctx.beginPath();
+  ctx.arc(32, 32, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 40px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('!', 32, 34);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const matSprite = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true });
+  const spr = new THREE.Sprite(matSprite);
+  spr.scale.set(0.28, 0.28, 1);
+  return spr;
 }
 
 /** 标准工位：桌 + 椅 + 铭牌挂点 */
@@ -155,7 +223,7 @@ export function createWorkstation(agent, accent, dual = false) {
   const desk = createDesk(accent, dual);
   group.add(desk);
 
-  const chair = createOfficeChair('#94a3b8');
+  const chair = createOfficeChair(agent.reserved ? '#64748b' : '#94a3b8');
   chair.position.set(0, 0, 0.58);
   group.add(chair);
 
@@ -164,6 +232,12 @@ export function createWorkstation(agent, accent, dual = false) {
   plate.userData = { type: 'agent', agentId: agent.id, floorId: agent._floorId };
   plate.name = 'nameplate';
   group.add(plate);
+
+  if (agent.reserved) {
+    const reserved = createNameplate('预留接入', 'Reserved', '#94a3b8');
+    reserved.position.set(0, 1.85, 0.15);
+    group.add(reserved);
+  }
 
   group.userData.screens = desk.userData.screens || [];
   group.userData.plate = plate;

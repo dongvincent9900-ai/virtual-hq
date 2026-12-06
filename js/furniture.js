@@ -487,15 +487,117 @@ export function createElevatorDoors(accent = '#94a3b8') {
 
 export function createPantryNook() {
   const g = new THREE.Group();
-  g.add(meshBox(1.2, 1.0, 0.45, mat('#e2e8f0'), 0, 0.5, 0));
-  g.add(meshBox(1.25, 0.05, 0.5, mat('#d6c3a8'), 0, 1.02, 0));
+  g.name = 'pantry';
+  // 柜体 + 台面
+  g.add(meshBox(1.6, 1.0, 0.5, mat('#e2e8f0'), 0, 0.5, 0));
+  g.add(meshBox(1.7, 0.05, 0.55, mat('#d6c3a8'), 0, 1.02, 0));
+  // 咖啡机
+  g.add(meshBox(0.28, 0.35, 0.22, mat('#334155', { metalness: 0.4 }), -0.45, 1.22, 0));
+  g.add(meshBox(0.18, 0.06, 0.16, mat('#0ea5e9', { emissive: '#38bdf8', emissiveIntensity: 0.25 }), -0.45, 1.42, 0.02));
+  // 杯子
   const cup = new THREE.Mesh(GEO.cyl8, mat('#f97316', { roughness: 0.5 }));
   cup.scale.set(0.08, 0.12, 0.08);
-  cup.position.set(0.25, 1.14, 0.05);
+  cup.position.set(0.1, 1.14, 0.05);
   g.add(cup);
+  const cup2 = cup.clone();
+  cup2.material = mat('#22d3ee', { roughness: 0.5 });
+  cup2.position.set(0.28, 1.14, -0.05);
+  g.add(cup2);
+  // 零食盒 / 水壶
+  g.add(meshBox(0.22, 0.16, 0.18, mat('#fbbf24'), 0.55, 1.14, 0));
+  const kettle = new THREE.Mesh(GEO.cyl8, mat('#94a3b8', { metalness: 0.55, roughness: 0.35 }));
+  kettle.scale.set(0.12, 0.22, 0.12);
+  kettle.position.set(-0.1, 1.2, -0.05);
+  g.add(kettle);
+  // 墙饰：茶水间牌
+  const sign = new THREE.Mesh(
+    GEO.plane,
+    new THREE.MeshBasicMaterial({
+      map: makeSignTexture(['茶水间', 'Pantry'], '#f97316', { w: 384, h: 160 }),
+      transparent: true,
+    })
+  );
+  sign.scale.set(0.9, 0.38, 1);
+  sign.position.set(0, 1.7, 0.28);
+  g.add(sign);
   const pot = createPlant(0.55);
-  pot.position.set(-0.35, 1.02, 0);
+  pot.position.set(0.55, 1.02, -0.15);
   g.add(pot);
+  return g;
+}
+
+/** 休息区地标（地毯 + 标识） */
+export function createRestZoneMarker(accent = '#38bdf8') {
+  const g = new THREE.Group();
+  g.name = 'rest-zone';
+  const rug = new THREE.Mesh(
+    new THREE.CircleGeometry(1.35, 28),
+    new THREE.MeshStandardMaterial({ color: '#e0f2fe', roughness: 0.95 })
+  );
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.y = 0.01;
+  g.add(rug);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.25, 1.35, 36),
+    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.02;
+  g.add(ring);
+  const sign = new THREE.Mesh(
+    GEO.plane,
+    new THREE.MeshBasicMaterial({
+      map: makeSignTexture(['休息区', 'Lounge'], accent, { w: 384, h: 160 }),
+      transparent: true,
+    })
+  );
+  sign.scale.set(1.1, 0.45, 1);
+  sign.position.set(0, 1.5, -1.1);
+  g.add(sign);
+  return g;
+}
+
+/** 可更新的 BTC 行情板（公开行情 / 降级文案） */
+export function createBtcBoard(w = 1.6, h = 1.0) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 320;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const paint = (info) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 512, 320);
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillRect(0, 0, 512, 8);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 28px "Segoe UI","PingFang SC",sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(info.title || 'BTC / USD', 28, 52);
+    ctx.fillStyle = info.ok ? '#4ade80' : '#fbbf24';
+    ctx.font = 'bold 44px "Segoe UI",sans-serif';
+    ctx.fillText(String(info.line1 || '—').slice(0, 28), 28, 130);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '22px "PingFang SC","Segoe UI",sans-serif';
+    ctx.fillText(String(info.line2 || '').slice(0, 36), 28, 180);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '18px "PingFang SC",sans-serif';
+    ctx.fillText('公开市场 · 无交易账户 · 仅展示', 28, 250);
+    ctx.fillText('演示页不会连接任何交易所账户', 28, 280);
+    tex.needsUpdate = true;
+  };
+  paint({ title: 'BTC / USD', line1: '加载中…', line2: '连接公开接口', ok: false });
+  const frame = mat('#334155', { metalness: 0.4, roughness: 0.4 });
+  const g = new THREE.Group();
+  g.add(meshBox(w + 0.08, h + 0.08, 0.06, frame, 0, 0, 0));
+  const screen = new THREE.Mesh(
+    GEO.plane,
+    new THREE.MeshBasicMaterial({ map: tex })
+  );
+  screen.scale.set(w, h, 1);
+  screen.position.z = 0.04;
+  g.add(screen);
+  g.userData = { type: 'btc-board', paint, texture: tex, screen };
   return g;
 }
 

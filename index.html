@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>全球独立站自动化开发 · 透明元宇宙办公大厦</title>
-  <meta name="description" content="逼真玻璃幕墙办公总部：大堂、电梯厅与各业务楼层实景工位，按楼层查看选品、建站、素材、投流、运营与培育钻石助理的工作快照。" />
+  <meta name="description" content="可公开访问的 3D AI 团队多层办公室：独立工位、演示状态、昼夜切换与会议室公开 BTC 行情。本阶段为前端演示，无实时后端。" />
   <link rel="stylesheet" href="./css/styles.css" />
   <script type="importmap">
   {
@@ -22,10 +22,13 @@
     <header id="topbar">
       <div class="brand">
         <h1 id="building-title">全球独立站自动化开发</h1>
-        <p>真实办公楼场景 · 人眼高度漫游 · 各板块工作快照</p>
-        <span id="snapshot-badge">工作快照</span>
+        <p>3D AI 团队办公室 · 人眼漫游 · 前端演示模式</p>
+        <span id="snapshot-badge">演示模式</span>
       </div>
       <div class="toolbar">
+        <button type="button" id="btn-demo" class="on" title="开关演示循环" aria-pressed="true">演示：开</button>
+        <button type="button" id="btn-daynight" title="昼夜切换" aria-pressed="false">夜间</button>
+        <button type="button" id="btn-bots" title="显示/隐藏 Bot 状态">Bot 状态</button>
         <button type="button" id="btn-reset" title="回到整栋外观">整栋外观</button>
       </div>
     </header>
@@ -34,6 +37,17 @@
       <div class="side-card">
         <h2>楼层导航</h2>
         <div id="floor-list"></div>
+      </div>
+    </aside>
+
+    <aside id="bot-panel" class="open" aria-live="polite">
+      <div class="side-card bot-card">
+        <div class="bot-head">
+          <h2>Bot 状态</h2>
+          <span class="mini-tag">演示 · 非 live 后端</span>
+        </div>
+        <div id="status-legend" class="status-legend"></div>
+        <div id="bot-list"></div>
       </div>
     </aside>
 
@@ -53,13 +67,22 @@
           <div class="k">工作状态</div>
           <div class="v"><span class="status-pill" data-field="status">—</span></div>
           <div class="k">进展摘要</div>
-          <div class="v" data-field="progress">点击楼层或人物，查看当天工作快照。</div>
+          <div class="v" data-field="progress">点击楼层或人物，查看演示状态。</div>
         </div>
-        <p class="note">界面展示的是已核实的工作快照，不是实时直播数据；实盘广告发布、主题上线与客户回复仍由人工确认。</p>
+        <p class="note">本页为前端演示：状态由本地循环驱动，不接入真实上报；不会显示账号、私信、金额或密钥。实盘广告与客户操作仍需人工确认。</p>
       </div>
     </section>
 
-    <div id="hint">拖动旋转 · 滚轮缩放 · 点击楼层进入室内（人眼高度） · WASD 走动</div>
+    <div id="btc-chip" title="会议室公开行情（无交易账户）">BTC：加载中…</div>
+
+    <div id="mobile-stick" aria-label="移动摇杆" hidden>
+      <div class="stick-base">
+        <div class="stick-knob" id="stick-knob"></div>
+      </div>
+      <div class="stick-hint">拖动摇杆移动</div>
+    </div>
+
+    <div id="hint">拖动环顾 · 滚轮缩放 · 点击楼层进入 · WASD 走动 · 演示默认开启</div>
   </div>
 
   <script type="module" src="./js/main.js"></script>
